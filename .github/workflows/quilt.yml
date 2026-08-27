@@ -1,0 +1,42 @@
+name: quilt
+
+on:
+  pull_request:
+    paths: ["patches/**", "tools/**"]
+  push:
+    branches: [main]
+    paths: ["patches/**", "tools/**"]
+
+jobs:
+  # On a PR: check the patch only. Never checks whether quilt.svg is current,
+  # so contributors never touch it and PRs never conflict with each other.
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/test_build.py
+      - run: python3 tools/build.py --validate
+
+  # On main: restitch and commit the result.
+  stitch:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/test_build.py
+      - run: python3 tools/build.py
+      - name: commit the rebuilt quilt
+        run: |
+          if [ -n "$(git status --porcelain quilt.svg)" ]; then
+            n=$(ls patches/*.svg | wc -l)
+            git config user.name  "quilt-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add quilt.svg
+            git commit -m "restitch the quilt — ${n} patches"
+            git push
+          else
+            echo "quilt.svg already current"
+          fi
