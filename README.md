@@ -7,7 +7,7 @@
 Every square above is one file, contributed by one person, and it can be at
 most 256 bytes. That's the whole project.
 
-Hover a patch to see whose it is.
+Hover a patch to see whose it is, or [browse all patches by author and byte count](PATCHES.md).
 
 ---
 
