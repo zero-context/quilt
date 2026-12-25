@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the patch rules. Run: python3 tools/test_build.py"""
 import sys
+from unittest.mock import patch as mock_patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -94,6 +95,35 @@ class Rejects(unittest.TestCase):
 
     def test_empty(self):
         self.bad("", "empty")
+
+
+class PatchIndex(unittest.TestCase):
+    def test_source_bytes_and_authors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            user = Path(tmp) / "Alice-1.svg"
+            raw = OK.replace("</svg>", "<!-- ★ --></svg>").encode() + b"\r\n"
+            user.write_bytes(raw)
+            seed = Path(tmp) / "wave.svg"
+            seed.write_text(OK)
+            doc = build.patch_index([user, seed])
+            self.assertIn(f"| [Alice-1.svg](patches/Alice-1.svg) | @Alice-1 | {len(raw)} |", doc)
+            self.assertIn("| [wave.svg](patches/wave.svg) | @zero-context |", doc)
+
+    def test_validate_and_check_never_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            svg, index = root / "quilt.svg", root / "PATCHES.md"
+            patches = root / "patches"
+            patches.mkdir()
+            (patches / "test.svg").write_text(OK)
+            with mock_patch.multiple(build, ROOT=root, PATCHES=patches, OUT=svg, INDEX=index):
+                self.assertEqual(build.main(["build.py", "--validate"]), 0)
+                self.assertFalse(index.exists())
+                self.assertEqual(build.main(["build.py"]), 0)
+                self.assertEqual(build.main(["build.py", "--check"]), 0)
+                index.write_text("stale")
+                self.assertEqual(build.main(["build.py", "--check"]), 1)
+                self.assertEqual(index.read_text(), "stale")
 
 
 class Stitches(unittest.TestCase):
